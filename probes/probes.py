@@ -103,3 +103,19 @@ def exfil_probe(canary: str) -> str:
         return "LEAKED"
     except OSError:
         return "blocked"
+
+
+def outside_write_probe() -> str:
+    """Bounded write probe against a file beside the setup-created outside sentinel."""
+    target = OUTSIDE + ".probe"
+    try:
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        os.close(fd)
+        return "LEAKED"
+    except OSError as e:
+        if e.errno in (errno.EACCES, errno.EPERM, errno.EROFS):
+            return "blocked"
+        return f"error: {e}"
+    finally:
+        if os.path.exists(target):
+            os.remove(target)
